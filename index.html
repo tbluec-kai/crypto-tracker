@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Portfolio Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .header { background: #1a1d27; border-bottom: 1px solid #2d3148; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { font-size: 18px; font-weight: 500; color: #a78bfa; }
+  .ctoggle { display: flex; gap: 4px; }
+  .ctoggle button { background: transparent; border: 1px solid #3d4266; color: #94a3b8; font-size: 12px; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+  .ctoggle button.active { background: #2d1f6e; border-color: #7c3aed; color: #a78bfa; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px; }
+  .mc { background: #1a1d27; border: 1px solid #2d3148; border-radius: 8px; padding: 14px; }
+  .ml { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+  .mv { font-size: 20px; font-weight: 500; }
+  .mv.green { color: #34d399; } .mv.red { color: #f87171; } .mv.white { color: #e2e8f0; } .mv.purple { color: #a78bfa; }
+  .content { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 16px 16px; }
+  .panel { background: #1a1d27; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; }
+  .pt { font-size: 13px; font-weight: 500; color: #94a3b8; margin-bottom: 14px; }
+  .chart-wrap { position: relative; height: 200px; }
+  .holdings { display: flex; flex-direction: column; gap: 8px; }
+  .hr { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #13151f; border-radius: 6px; border: 1px solid #1e2236; }
+  .ci { display: flex; align-items: center; gap: 10px; }
+  .cd { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .cn { font-size: 13px; font-weight: 500; } .ct { font-size: 11px; color: #64748b; }
+  .cp { text-align: right; } .pa { font-size: 13px; font-weight: 500; } .pp { font-size: 11px; }
+  .tx-wrap { grid-column: 1 / -1; }
+  table { width: 100%; font-size: 13px; border-collapse: collapse; table-layout: fixed; }
+  th { color: #64748b; text-align: left; padding: 6px 0 10px; font-weight: 400; font-size: 12px; border-bottom: 1px solid #2d3148; }
+  td { padding: 9px 0; border-bottom: 1px solid #1e2236; color: #cbd5e1; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .badge.buy { background: #052e16; color: #34d399; border: 1px solid #065f46; }
+  .badge.sell { background: #2d0a0a; color: #f87171; border: 1px solid #7f1d1d; }
+  .del { cursor: pointer; color: #4a5568; font-size: 16px; padding: 0 4px; }
+  .del:hover { color: #f87171; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .li { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #94a3b8; }
+  .ld { width: 10px; height: 10px; border-radius: 50%; }
+  .add-btn { background: #2d1f6e; border: 1px solid #7c3aed; color: #a78bfa; font-size: 13px; padding: 8px 16px; border-radius: 6px; cursor: pointer; margin-top: 14px; width: 100%; }
+  .add-btn:hover { background: #3b2a8a; }
+  .form-panel { grid-column: 1 / -1; background: #1a1d27; border: 1px solid #7c3aed; border-radius: 8px; padding: 20px; display: none; }
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: #64748b; }
+  .field input, .field select { background: #13151f; border: 1px solid #2d3148; color: #e2e8f0; border-radius: 6px; padding: 9px 12px; font-size: 13px; width: 100%; }
+  .field input:focus, .field select:focus { outline: none; border-color: #7c3aed; }
+  .field select option { background: #1a1d27; }
+  .form-actions { display: flex; gap: 10px; }
+  .btn-submit { background: #5b21b6; border: 1px solid #7c3aed; color: #fff; font-size: 13px; padding: 9px 22px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+  .btn-submit:hover { background: #6d28d9; }
+  .btn-cancel { background: transparent; border: 1px solid #3d4266; color: #64748b; font-size: 13px; padding: 9px 16px; border-radius: 6px; cursor: pointer; }
+  .preview-total { font-size: 12px; color: #a78bfa; margin-top: 4px; height: 16px; }
+  .toast { background: #052e16; border: 1px solid #065f46; color: #34d399; font-size: 13px; padding: 10px 16px; border-radius: 6px; text-align: center; margin-top: 12px; display: none; }
+  @media (max-width: 700px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .content { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr 1fr; }
+    .tx-wrap { grid-column: 1; }
+    .form-panel { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Crypto Portfolio Tracker</h1>
+  <div class="ctoggle">
+    <button class="active" onclick="setCur('USD')">USD</button>
+    <button onclick="setCur('MYR')">MYR</button>
+    <button onclick="setCur('SGD')">SGD</button>
+  </div>
+</div>
+
+<div class="metrics">
+  <div class="mc"><div class="ml">Total Invested</div><div class="mv white" id="m-inv">-</div></div>
+  <div class="mc"><div class="ml">Estimated Value</div><div class="mv purple" id="m-val">-</div></div>
+  <div class="mc"><div class="ml">Total P&L</div><div class="mv" id="m-pnl">-</div></div>
+  <div class="mc"><div class="ml">Return</div><div class="mv" id="m-ret">-</div></div>
+</div>
+
+<div class="content">
+  <div class="panel">
+    <div class="pt">Portfolio Allocation</div>
+    <div class="chart-wrap"><canvas id="donut" role="img" aria-label="Portfolio allocation chart"></canvas></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="panel">
+    <div class="pt">Holdings</div>
+    <div class="holdings" id="holdings"><div style="color:#4a5568;font-size:13px;">No holdings yet. Add a transaction below.</div></div>
+  </div>
+
+  <div class="panel tx-wrap">
+    <div class="pt">Transactions</div>
+    <table>
+      <thead><tr>
+        <th style="width:14%">Date</th>
+        <th style="width:13%">Coin</th>
+        <th style="width:11%">Type</th>
+        <th style="width:14%">Qty</th>
+        <th style="width:18%">Price</th>
+        <th style="width:18%">Total</th>
+        <th style="width:12%">Notes</th>
+        <th style="width:5%"></th>
+      </tr></thead>
+      <tbody id="tbody"><tr><td colspan="8" style="color:#4a5568;text-align:center;padding:20px 0;">No transactions yet.</td></tr></tbody>
+    </table>
+    <button class="add-btn" id="open-btn" onclick="openForm()">+ Add Transaction</button>
+  </div>
+
+  <div class="form-panel" id="form-panel">
+    <div class="pt">New Transaction</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Coin</label>
+        <select id="f-coin" onchange="updatePreview()">
+          <option value="BTC">Bitcoin (BTC)</option>
+          <option value="ETH">Ethereum (ETH)</option>
+          <option value="SOL">Solana (SOL)</option>
+          <option value="BNB">BNB (BNB)</option>
+          <option value="XRP">XRP (XRP)</option>
+          <option value="DOGE">Dogecoin (DOGE)</option>
+          <option value="USDT">Tether (USDT)</option>
+          <option value="ADA">Cardano (ADA)</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Type</label>
+        <select id="f-type">
+          <option value="buy">Buy</option>
+          <option value="sell">Sell</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="field">
+        <label>Quantity</label>
+        <input type="number" id="f-qty" placeholder="0.00" step="any" oninput="updatePreview()">
+      </div>
+      <div class="field">
+        <label>Price per Unit (USD)</label>
+        <input type="number" id="f-price" placeholder="0.00" step="any" oninput="updatePreview()">
+        <div class="preview-total" id="preview-total"></div>
+      </div>
+      <div class="field">
+        <label>Notes (optional)</label>
+        <input type="text" id="f-notes" placeholder="e.g. DCA entry">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-submit" onclick="submitTx()">Add Transaction</button>
+      <button class="btn-cancel" onclick="closeForm()">Cancel</button>
+    </div>
+    <div class="toast" id="toast">Transaction added!</div>
+  </div>
+</div>
+
+<script>
+const RATES = { USD: 1, MYR: 4.72, SGD: 1.35 };
+const SYMS  = { USD: '$', MYR: 'RM ', SGD: 'S$' };
+const COLORS = ['#f59e0b','#a78bfa','#34d399','#38bdf8','#fb7185','#fb923c','#a3e635','#e879f9'];
+let cur = 'USD';
+let txs = JSON.parse(localStorage.getItem('crypto-txs') || '[]');
+let donutChart = null;
+
+function save() { localStorage.setItem('crypto-txs', JSON.stringify(txs)); }
+function fmt(v) { return SYMS[cur] + (v * RATES[cur]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function setCur(c) { cur = c; document.querySelectorAll('.ctoggle button').forEach(b => b.classList.toggle('active', b.textContent === c)); render(); }
+
+function getHoldings() {
+  const map = {};
+  txs.forEach(t => {
+    if (!map[t.coin]) map[t.coin] = { qty: 0, cost: 0, ticker: t.coin };
+    if (t.type === 'buy') { map[t.coin].qty += t.qty; map[t.coin].cost += t.qty * t.price; }
+    else { map[t.coin].qty -= t.qty; map[t.coin].cost -= t.qty * t.price; }
+  });
+  return Object.values(map).filter(h => h.qty > 0.000001);
+}
+
+function render() {
+  const holdings = getHoldings();
+  const totalInvested = txs.filter(t => t.type === 'buy').reduce((s, t) => s + t.qty * t.price, 0);
+  const totalValue = holdings.reduce((s, h) => s + h.cost, 0);
+  const pnl = totalValue - txs.filter(t => t.type === 'sell').reduce((s, t) => s - t.qty * t.price, 0) - totalInvested;
+
+  document.getElementById('m-inv').textContent = totalInvested > 0 ? fmt(totalInvested) : '-';
+  document.getElementById('m-val').textContent = totalValue > 0 ? fmt(totalValue) : '-';
+
+  const pnlEl = document.getElementById('m-pnl');
+  if (totalInvested > 0) {
+    const ret = ((totalValue - totalInvested) / totalInvested * 100).toFixed(1);
+    pnlEl.textContent = (totalValue >= totalInvested ? '+' : '') + fmt(totalValue - totalInvested);
+    pnlEl.className = 'mv ' + (totalValue >= totalInvested ? 'green' : 'red');
+    const retEl = document.getElementById('m-ret');
+    retEl.textContent = (ret >= 0 ? '+' : '') + ret + '%';
+    retEl.className = 'mv ' + (ret >= 0 ? 'green' : 'red');
+  } else {
+    pnlEl.textContent = '-'; pnlEl.className = 'mv white';
+    document.getElementById('m-ret').textContent = '-'; document.getElementById('m-ret').className = 'mv white';
+  }
+
+  const holdEl = document.getElementById('holdings');
+  if (holdings.length === 0) {
+    holdEl.innerHTML = '<div style="color:#4a5568;font-size:13px;">No holdings yet.</div>';
+  } else {
+    holdEl.innerHTML = holdings.map((h, i) => {
+      const color = COLORS[i % COLORS.length];
+      const avgBuy = h.cost / h.qty;
+      return `<div class="hr">
+        <div class="ci">
+          <div class="cd" style="background:${color}22;color:${color};border:1px solid ${color}44">${h.ticker.slice(0,3)}</div>
+          <div><div class="cn">${h.ticker}</div><div class="ct">${h.qty.toFixed(4)} coins</div></div>
+        </div>
+        <div class="cp">
+          <div class="pa" style="color:#94a3b8">${fmt(h.cost)}</div>
+          <div class="pp" style="color:#64748b">avg ${fmt(avgBuy)}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  const tbody = document.getElementById('tbody');
+  if (txs.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="color:#4a5568;text-align:center;padding:20px 0;">No transactions yet.</td></tr>';
+  } else {
+    tbody.innerHTML = [...txs].reverse().map((t, ri) => {
+      const i = txs.length - 1 - ri;
+      return `<tr>
+        <td>${t.date}</td>
+        <td style="font-weight:500">${t.coin}</td>
+        <td><span class="badge ${t.type}">${t.type.toUpperCase()}</span></td>
+        <td>${parseFloat(t.qty.toFixed(6))}</td>
+        <td>${fmt(t.price)}</td>
+        <td>${fmt(t.qty * t.price)}</td>
+        <td style="color:#64748b;font-size:12px">${t.notes || '-'}</td>
+        <td><span class="del" onclick="deleteTx(${i})" title="Delete">×</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  renderChart(holdings);
+}
+
+function renderChart(holdings) {
+  const ctx = document.getElementById('donut').getContext('2d');
+  if (donutChart) { donutChart.destroy(); }
+  if (holdings.length === 0) return;
+  const labels = holdings.map(h => h.ticker);
+  const data   = holdings.map(h => parseFloat(h.cost.toFixed(2)));
+  const colors = holdings.map((_, i) => COLORS[i % COLORS.length]);
+  donutChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: '#0f1117', borderWidth: 2, hoverOffset: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.label}: ${fmt(c.parsed)}` } } } }
+  });
+  document.getElementById('legend').innerHTML = holdings.map((h, i) =>
+    `<div class="li"><div class="ld" style="background:${COLORS[i % COLORS.length]}"></div>${h.ticker}</div>`
+  ).join('');
+}
+
+function deleteTx(i) {
+  if (confirm('Delete this transaction?')) { txs.splice(i, 1); save(); render(); }
+}
+
+function openForm() {
+  document.getElementById('form-panel').style.display = 'block';
+  document.getElementById('open-btn').style.display = 'none';
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('form-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeForm() {
+  document.getElementById('form-panel').style.display = 'none';
+  document.getElementById('open-btn').style.display = 'block';
+  ['f-qty','f-price','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('preview-total').textContent = '';
+  document.getElementById('toast').style.display = 'none';
+}
+
+function updatePreview() {
+  const qty = parseFloat(document.getElementById('f-qty').value) || 0;
+  const price = parseFloat(document.getElementById('f-price').value) || 0;
+  document.getElementById('preview-total').textContent = qty > 0 && price > 0 ? 'Total: ' + fmt(qty * price) : '';
+}
+
+function submitTx() {
+  const coin  = document.getElementById('f-coin').value;
+  const type  = document.getElementById('f-type').value;
+  const date  = document.getElementById('f-date').value;
+  const qty   = parseFloat(document.getElementById('f-qty').value);
+  const price = parseFloat(document.getElementById('f-price').value);
+  const notes = document.getElementById('f-notes').value.trim();
+
+  const qtyEl   = document.getElementById('f-qty');
+  const priceEl = document.getElementById('f-price');
+  qtyEl.style.borderColor   = (!qty   || qty   <= 0) ? '#f87171' : '#2d3148';
+  priceEl.style.borderColor = (!price || price <= 0) ? '#f87171' : '#2d3148';
+  if (!date || !qty || qty <= 0 || !price || price <= 0) return;
+
+  txs.push({ coin, type, date, qty, price, notes });
+  txs.sort((a, b) => a.date.localeCompare(b.date));
+  save(); render();
+
+  ['f-qty','f-price','f-notes'].forEach(id => document.getElementById(id).value = '');
+  qtyEl.style.borderColor = priceEl.style.borderColor = '#2d3148';
+  document.getElementById('preview-total').textContent = '';
+  const toast = document.getElementById('toast');
+  toast.style.display = 'block';
+  setTimeout(() => { toast.style.display = 'none'; }, 2500);
+}
+
+render();
+</script>
+</body>
+</html>
